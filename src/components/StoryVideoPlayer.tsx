@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Prophet, SceneTheme } from '../data/prophetsData';
 import { CartoonStage, CartoonCharactersBar } from './CartoonStage';
+import { apiUrl } from '../utils/apiUrl';
 import {
   Play,
   Pause,
@@ -293,7 +294,7 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
       setVideoError(null);
       try {
         const res = await fetch(
-          `/api/youtube-stories?prophet=${encodeURIComponent(prophet.name)}&style=${youtubeStyle}`
+          apiUrl(`/api/youtube-stories?prophet=${encodeURIComponent(prophet.name)}&style=${youtubeStyle}`)
         );
         const data = await res.json();
         if (!res.ok) {
@@ -394,7 +395,7 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
       const moralLesson = prophet.moralLessons[idx] || prophet.moralLessons[0] || '';
 
       const requestPromise = (async (): Promise<CachedAudioScene> => {
-        const res = await fetch('/api/tts/scene', {
+        const res = await fetch(apiUrl('/api/tts/scene'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -472,7 +473,7 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
       const moralLesson = prophet.moralLessons[idx] || prophet.moralLessons[0] || '';
 
       const requestPromise = (async (): Promise<FreeSegmentAudio[]> => {
-        const res = await fetch('/api/tts/free-scene', {
+        const res = await fetch(apiUrl('/api/tts/free-scene'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

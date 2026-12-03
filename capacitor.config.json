@@ -1,0 +1,8 @@
+{
+  "appId": "com.mamdouhidris.qisasalanbiya",
+  "appName": "قصص الأنبياء",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
+}

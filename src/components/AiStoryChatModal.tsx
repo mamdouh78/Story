@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Sparkles, Send, Bot, User, Loader2 } from 'lucide-react';
+import { apiUrl } from '../utils/apiUrl';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -42,7 +43,7 @@ export const AiStoryChatModal: React.FC<AiStoryChatModalProps> = ({
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/gemini/chat', {
+      const res = await fetch(apiUrl('/api/gemini/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: queryToSend, prophetName })
