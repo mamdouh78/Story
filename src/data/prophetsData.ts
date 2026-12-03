@@ -44,7 +44,7 @@ export interface Prophet {
   iconSymbol: string;
 }
 
-export const APP_VERSION = "1.2.0-stable";
+export const APP_VERSION = "1.3.0-stable";
 export const GITHUB_REPO_URL = "https://github.com/mamdouh78";
 export const DEVELOPER_PHONE = "+201021115587";
 export const RAFIQ_ALQURAN_URL = "https://github.com/mamdouh78/APP-QURAN/releases/download/latest/RafiqAlQuran-latest.apk";

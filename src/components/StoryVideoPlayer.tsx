@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Prophet, SceneTheme } from '../data/prophetsData';
 import { CartoonStage, CartoonCharactersBar } from './CartoonStage';
 import { apiUrl } from '../utils/apiUrl';
+import { getCuratedVideos } from '../data/prophetVideos';
 import {
   Play,
   Pause,
@@ -160,6 +161,36 @@ function base64ToBlobUrl(base64: string, mimeType: string): string {
   return URL.createObjectURL(blob);
 }
 
+function splitSentenceIntoTtsChunks(text: string, maxLen = 160): string[] {
+  if (text.length <= maxLen) return [text];
+  const parts = text.split(/(?<=[،.؟!:])\s+/).filter(Boolean);
+  const result: string[] = [];
+  let cur = '';
+  for (const p of parts) {
+    if ((cur + ' ' + p).trim().length > maxLen) {
+      if (cur) result.push(cur.trim());
+      cur = p;
+    } else {
+      cur = (cur + ' ' + p).trim();
+    }
+  }
+  if (cur) result.push(cur.trim());
+  return result.length > 0 ? result : [text.slice(0, maxLen)];
+}
+
+function getDirectGoogleTtsUrl(text: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(clean)}`;
+}
+
+interface DirectPlayableChunk {
+  lineIndex: number;
+  speaker: 'Narrator' | 'Companion';
+  label: string;
+  chunkText: string;
+  audioUrl: string;
+}
+
 function buildClientDialogue(prophet: Prophet, chapterIndex: number, isMulti: boolean): DialogueLine[] {
   const ch = prophet.chapters[chapterIndex];
   const moralLesson = prophet.moralLessons[chapterIndex] || prophet.moralLessons[0] || '';
@@ -244,10 +275,15 @@ function computeSpeechCursor(script: DialogueLine[], ratio: number): { lineIndex
 export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) => {
   const [sourceMode, setSourceMode] = useState<VideoSourceMode>('theater');
 
-  // YouTube Video State
+  // YouTube Video State with instant curated fallbacks
   const [youtubeStyle, setYoutubeStyle] = useState<YouTubeStyle>('clay');
-  const [videos, setVideos] = useState<YouTubeVideoItem[]>([]);
-  const [selectedVideo, setSelectedVideo] = useState<YouTubeVideoItem | null>(null);
+  const [videos, setVideos] = useState<YouTubeVideoItem[]>(() =>
+    getCuratedVideos(prophet.id, 'clay')
+  );
+  const [selectedVideo, setSelectedVideo] = useState<YouTubeVideoItem | null>(() => {
+    const list = getCuratedVideos(prophet.id, 'clay');
+    return list[0] || null;
+  });
   const [isLoadingVideos, setIsLoadingVideos] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [failedThumbnails, setFailedThumbnails] = useState<Record<string, boolean>>({});
@@ -285,47 +321,42 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
   const currentChapter = prophet.chapters[sceneIndex];
   const totalScenes = prophet.chapters.length;
 
-  // Fetch YouTube episodes when user switches to YouTube mode
+  // Immediate curated episodes + optional background merge for YouTube mode
   useEffect(() => {
+    const curated = getCuratedVideos(prophet.id, youtubeStyle);
+    setVideos(curated);
+    setSelectedVideo(curated[0] || null);
+    setVideoError(null);
+
     let cancelled = false;
 
-    async function loadYoutubeVideos() {
-      setIsLoadingVideos(true);
-      setVideoError(null);
+    async function loadExtraYoutubeVideos() {
       try {
         const res = await fetch(
           apiUrl(`/api/youtube-stories?prophet=${encodeURIComponent(prophet.name)}&style=${youtubeStyle}`)
         );
+        if (!res.ok) return;
         const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'تعذر تحميل الفيديوهات');
+        if (!cancelled && Array.isArray(data.videos) && data.videos.length > 0) {
+          const seen = new Set(curated.map((v) => v.videoId));
+          const extras = data.videos.filter((v: any) => v.videoId && !seen.has(v.videoId));
+          if (extras.length > 0) {
+            setVideos([...curated, ...extras]);
+          }
         }
-        if (!cancelled) {
-          const list: YouTubeVideoItem[] = data.videos || [];
-          setVideos(list);
-          setSelectedVideo(list[0] || null);
-        }
-      } catch (err: any) {
-        if (!cancelled) {
-          setVideoError(err.message || 'تعذر جلب الحلقات من يوتيوب حالياً');
-          setVideos([]);
-          setSelectedVideo(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoadingVideos(false);
-        }
+      } catch {
+        // Retain curated episodes without error
       }
     }
 
     if (sourceMode === 'youtube') {
-      loadYoutubeVideos();
+      loadExtraYoutubeVideos();
     }
 
     return () => {
       cancelled = true;
     };
-  }, [prophet.name, youtubeStyle, sourceMode]);
+  }, [prophet.id, prophet.name, youtubeStyle, sourceMode]);
 
   const unlockAudioElement = useCallback(() => {
     const audio = audioRef.current;
@@ -578,14 +609,12 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
         utterance.rate = (line.speaker === 'Companion' ? 1.04 : 0.94) * playbackRateRef.current;
         utterance.volume = isMutedRef.current ? 0 : 1;
 
-        let started = false;
         let boundaryTriggered = false;
         const estimatedMs = Math.max(2500, (words.length / (2.3 * playbackRateRef.current)) * 1000);
         let lineStart = Date.now();
 
         utterance.onstart = () => {
           if (requestId !== activeFetchIdRef.current) return;
-          started = true;
           lineStart = Date.now();
         };
 
@@ -594,16 +623,6 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
         }
         speechTimerRef.current = window.setInterval(() => {
           if (requestId !== activeFetchIdRef.current) return;
-          if (!started && Date.now() - lineStart > 2200) {
-            if (speechTimerRef.current !== null) {
-              window.clearInterval(speechTimerRef.current);
-              speechTimerRef.current = null;
-            }
-            setIsPlaying(false);
-            setAudioError('جهازك لا يحتوي على صوت عربي محلي؛ يرجى المحاولة مرة أخرى بالاتصال بالإنترنت.');
-            return;
-          }
-          if (!started) return;
           const elapsedRatio = Math.min(1, (Date.now() - lineStart) / estimatedMs);
           setSceneProgress(Math.min(100, Math.round(((lineIdx + elapsedRatio) / script.length) * 100)));
           if (!boundaryTriggered && words.length > 0) {
@@ -666,7 +685,108 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
     [multiVoice, prophet, selectedVoice, stopDeviceSpeech, totalScenes]
   );
 
-  // Free unlimited real MP3 player (/api/tts/free-scene) with distinct Narrator & Ali voices
+  // Direct Google Translate TTS Stream Player (zero backend dependencies, works on any network/APK)
+  const playDirectGoogleTtsScene = useCallback(
+    async (idx: number) => {
+      const requestId = ++activeFetchIdRef.current;
+      setIsLoadingAudio(false);
+      setAudioError(null);
+      setIsQuotaLimit(false);
+      setIsCompleted(false);
+      setSceneProgress(0);
+
+      const script = buildClientDialogue(prophet, idx, multiVoice);
+      setActiveScript(script);
+
+      const playables: DirectPlayableChunk[] = [];
+      script.forEach((line, lineIdx) => {
+        const chunks = splitSentenceIntoTtsChunks(line.text, 160);
+        chunks.forEach((chunk) => {
+          playables.push({
+            lineIndex: lineIdx,
+            speaker: line.speaker,
+            label: line.label,
+            chunkText: chunk,
+            audioUrl: getDirectGoogleTtsUrl(chunk),
+          });
+        });
+      });
+
+      if (playables.length === 0) return;
+
+      const playChunk = async (chunkIdx: number) => {
+        if (requestId !== activeFetchIdRef.current) return;
+        const current = playables[chunkIdx];
+        const audio = audioRef.current;
+        if (!current || !audio) return;
+
+        setActiveLineIndex(current.lineIndex);
+        setActiveWordIndex(0);
+
+        audio.pause();
+        audio.src = current.audioUrl;
+        audio.muted = isMutedRef.current;
+        applySegmentPlaybackRate(audio, current.speaker, selectedVoiceRef.current, playbackRateRef.current);
+
+        audio.onloadedmetadata = () => {
+          if (audioRef.current) {
+            applySegmentPlaybackRate(
+              audioRef.current,
+              current.speaker,
+              selectedVoiceRef.current,
+              playbackRateRef.current
+            );
+          }
+        };
+
+        audio.ontimeupdate = () => {
+          if (!audio.duration || Number.isNaN(audio.duration)) return;
+          const chunkRatio = audio.currentTime / audio.duration;
+          const totalRatio = (chunkIdx + chunkRatio) / playables.length;
+          setSceneProgress(Math.min(100, Math.round(totalRatio * 100)));
+          const currentLine = script[current.lineIndex];
+          if (currentLine) {
+            const cursor = computeSpeechCursor([currentLine], chunkRatio);
+            setActiveWordIndex(cursor.wordIndex);
+          }
+        };
+
+        audio.onerror = () => {
+          if (requestId !== activeFetchIdRef.current) return;
+          // Device speech fallback if stream is blocked offline
+          playDeviceSpeechScene(idx);
+        };
+
+        audio.onended = () => {
+          if (requestId !== activeFetchIdRef.current) return;
+          if (chunkIdx < playables.length - 1) {
+            playChunk(chunkIdx + 1);
+          } else if (idx < totalScenes - 1) {
+            setSceneIndex(idx + 1);
+            playDirectGoogleTtsScene(idx + 1);
+          } else {
+            setIsPlaying(false);
+            setIsCompleted(true);
+            setSceneProgress(100);
+            setActiveWordIndex(-1);
+          }
+        };
+
+        try {
+          await audio.play();
+          setIsPlaying(true);
+        } catch {
+          if (requestId !== activeFetchIdRef.current) return;
+          playDeviceSpeechScene(idx);
+        }
+      };
+
+      await playChunk(0);
+    },
+    [multiVoice, playDeviceSpeechScene, prophet, totalScenes]
+  );
+
+  // Free unlimited real MP3 player (/api/tts/free-scene) with instant direct fallback
   const playFreeSceneAudio = useCallback(
     async (idx: number) => {
       const requestId = ++activeFetchIdRef.current;
@@ -745,11 +865,11 @@ export const StoryVideoPlayer: React.FC<StoryVideoPlayerProps> = ({ prophet }) =
         await playSegment(0);
       } catch {
         if (requestId !== activeFetchIdRef.current) return;
-        // Fallback to local device speechSynthesis if server free TTS failed
-        playDeviceSpeechScene(idx);
+        // Direct stream fallback (instant, works anywhere without backend)
+        await playDirectGoogleTtsScene(idx);
       }
     },
-    [fetchFreeSceneAudio, multiVoice, playDeviceSpeechScene, totalScenes]
+    [fetchFreeSceneAudio, multiVoice, playDirectGoogleTtsScene, totalScenes]
   );
 
   // Play current scene using selected audio engine
