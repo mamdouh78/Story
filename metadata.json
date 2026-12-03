@@ -1,0 +1,6 @@
+{
+  "name": "قصص الأنبياء صوت وصورة للأطفال",
+  "description": "تطبيق إسلامي تعليمي تفاعلي لقصص الأنبياء للأطفال يضم فيديوهات، قراءات صوتية، ألعاب، واختبارات",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
