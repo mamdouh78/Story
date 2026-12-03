@@ -7,6 +7,7 @@ import { QuizSection } from './components/QuizSection';
 import { ColoringActivity } from './components/ColoringActivity';
 import { AiStoryChatModal } from './components/AiStoryChatModal';
 import { AboutDeveloperModal } from './components/AboutDeveloperModal';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { Search, Sparkles, BookOpen, Video, Heart, Info, Phone, ExternalLink } from 'lucide-react';
 
 export default function App() {
@@ -251,6 +252,8 @@ export default function App() {
         onClose={() => setIsAboutModalOpen(false)}
       />
 
+      {/* Offline Status Toast */}
+      <OfflineIndicator />
     </div>
   );
 }

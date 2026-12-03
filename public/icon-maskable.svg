@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgMask" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="55%" stop-color="#d97706" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+    <linearGradient id="goldMask" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="100%" stop-color="#fde68a" />
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed solid gradient for maskable icon safe cropping -->
+  <rect width="512" height="512" fill="url(#bgMask)" />
+  <!-- Artwork centered inside 72% safe zone -->
+  <g transform="translate(72, 72) scale(0.72)">
+    <path d="M276 88c-36 8-62 40-62 78 0 44 36 80 80 80 18 0 34-6 48-16-14 26-42 44-74 44-46 0-84-38-84-84 0-48 40-88 92-102z" fill="#fef08a" />
+    <circle cx="312" cy="144" r="12" fill="#fef08a" />
+    <path d="M108 264c0-18 14-32 32-32h94c14 0 22 10 22 22v144c-14-12-34-18-58-18h-58c-18 0-32-14-32-32V264z" fill="url(#goldMask)" />
+    <path d="M404 264c0-18-14-32-32-32h-94c-14 0-22 10-22 22v144c14-12 34-18 58-18h58c18 0 32-14 32-32V264z" fill="#ffffff" />
+    <rect x="251" y="246" width="10" height="156" rx="5" fill="#b45309" opacity="0.45" />
+    <path d="M142 284h72M142 316h72M142 348h54" stroke="#b45309" stroke-width="10" stroke-linecap="round" opacity="0.6" />
+    <path d="M298 284h72M298 316h72M298 348h54" stroke="#d97706" stroke-width="10" stroke-linecap="round" opacity="0.6" />
+  </g>
+</svg>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { BookOpen, Video, Award, Palette, Sparkles } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   activeTab: 'stories' | 'videos' | 'quiz' | 'coloring';
@@ -81,11 +82,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenA
           </button>
         </nav>
 
-        {/* AI Companion button */}
-        <div className="flex items-center gap-3">
+        {/* Install & AI Companion buttons */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <PWAInstallButton />
           <button
             onClick={onOpenAiChat}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-bold shadow-md shadow-indigo-500/20 hover:from-purple-700 hover:to-indigo-700 transition-all transform hover:scale-105 active:scale-95"
+            className="flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-500/20 hover:from-purple-700 hover:to-indigo-700 transition-all transform hover:scale-105 active:scale-95"
           >
             <Sparkles className="w-4 h-4 animate-spin" style={{ animationDuration: '4s' }} />
             <span className="hidden sm:inline">اسأل مساعد القصص الذكي</span>
